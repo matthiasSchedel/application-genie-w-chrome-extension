@@ -1,0 +1,12 @@
+node_modules
+.next
+.turbo
+.git
+.gitignore
+*.md
+.env*.local
+.DS_Store
+dist
+build
+coverage
+*.log
