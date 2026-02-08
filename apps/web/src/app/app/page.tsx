@@ -1,13 +1,43 @@
 import { createClient } from '@/lib/supabase/server';
+import { computeOnboardingStatus } from '@/lib/onboarding-status';
+import { redirect } from 'next/navigation';
 import Link from 'next/link';
+import DashboardHero from './components/dashboard-hero';
 
 export default async function DashboardPage() {
   const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
 
-  // Fetch user's CV status
+  if (!user) {
+    redirect('/login');
+  }
+
+  const status = await computeOnboardingStatus(supabase, user.id);
+
+  // First-run routing: redirect to welcome if missing CV or no generation yet
+  if (!status.hasReferenceText || !status.hasAnyGeneration) {
+    redirect('/app/welcome');
+  }
+
+  const { completenessScore, nextBestAction, hasOptimizationPrefs } = status;
+
+  // Fetch optimization prefs primary goal for display
+  const { data: profileForPrefs } = await supabase
+    .from('user_profiles')
+    .select('optimization_prefs')
+    .eq('user_id', user.id)
+    .single();
+
+  const optimizationPrefs = profileForPrefs?.optimization_prefs as Record<string, unknown> | null;
+  const primaryGoal = (optimizationPrefs?.primaryGoal as string) || null;
+
+  // Fetch user's CV status (for quick actions below)
   const { data: cvs } = await supabase
     .from('cvs')
     .select('id, created_at')
+    .eq('user_id', user.id)
     .limit(1);
 
   const hasCv = cvs && cvs.length > 0;
@@ -15,11 +45,21 @@ export default async function DashboardPage() {
   // Fetch recent job records count
   const { count: jobCount } = await supabase
     .from('job_records')
-    .select('id', { count: 'exact', head: true });
+    .select('id', { count: 'exact', head: true })
+    .eq('user_id', user.id);
 
   return (
     <div className="px-4 py-6 sm:px-0">
       <div className="space-y-8">
+        {/* Top Section: Context Score + Next Best Action (client component for modal) */}
+        <DashboardHero
+          initialScore={completenessScore}
+          initialNextBestAction={nextBestAction}
+          hasOptimizationPrefs={hasOptimizationPrefs}
+          primaryGoal={primaryGoal}
+        />
+
+        {/* Welcome */}
         <div>
           <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
             Welcome back!

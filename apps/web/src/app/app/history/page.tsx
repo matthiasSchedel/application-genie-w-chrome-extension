@@ -41,8 +41,9 @@ export default async function HistoryPage() {
       {jobRecords && jobRecords.length > 0 ? (
         <div className="space-y-3">
           {jobRecords.map((record) => {
-            const matchScore = (record.result_json as Record<string, unknown>)
-              ?.matchScore as number | undefined;
+            const resultJson = record.result_json as Record<string, unknown> | null;
+            const matchScore = resultJson?.matchScore as number | undefined;
+            const fitScore = resultJson?.fitScore as number | undefined;
             const hasGenerated =
               Array.isArray(record.generated_cvs) &&
               record.generated_cvs.length > 0;
@@ -59,6 +60,11 @@ export default async function HistoryPage() {
                       <h3 className="text-sm font-semibold text-gray-900 dark:text-white truncate">
                         {record.page_title || 'Untitled Job'}
                       </h3>
+                      {fitScore != null && (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-indigo-100 text-indigo-800 dark:bg-indigo-900/30 dark:text-indigo-400">
+                          Fit: {fitScore}/10
+                        </span>
+                      )}
                       {matchScore != null && (
                         <span
                           className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${

@@ -1,7 +1,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { NextResponse } from 'next/server';
-import pdfParse from 'pdf-parse';
+import { PDFParse } from 'pdf-parse';
 import { randomUUID } from 'crypto';
 
 export async function POST(request: Request) {
@@ -34,8 +34,10 @@ export async function POST(request: Request) {
     // 4. Extract text from PDF
     let extractedText: string;
     try {
-      const pdfData = await pdfParse(buffer);
-      extractedText = pdfData.text;
+      const pdf = new PDFParse({ data: new Uint8Array(buffer) });
+      const textResult = await pdf.getText();
+      extractedText = textResult.text;
+      await pdf.destroy();
     } catch {
       return NextResponse.json(
         { error: 'Failed to extract text from PDF. Is this a valid PDF?' },

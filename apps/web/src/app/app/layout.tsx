@@ -2,6 +2,14 @@ import { createClient } from '@/lib/supabase/server';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 
+const PLAN_BADGE_COLORS: Record<string, string> = {
+  FREE: 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300',
+  STANDARD:
+    'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300',
+  PREMIUM:
+    'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300',
+};
+
 export default async function AppLayout({
   children,
 }: {
@@ -15,6 +23,15 @@ export default async function AppLayout({
   if (!user) {
     redirect('/login');
   }
+
+  // Fetch user plan
+  const { data: planRow } = await supabase
+    .from('user_plan')
+    .select('plan')
+    .eq('user_id', user.id)
+    .single();
+
+  const currentPlan = (planRow?.plan as string) || 'FREE';
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
@@ -47,9 +64,24 @@ export default async function AppLayout({
                 >
                   History
                 </Link>
+                <Link
+                  href="/app/settings"
+                  className="px-3 py-2 rounded-md text-sm font-medium text-gray-700 dark:text-gray-300 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                >
+                  Settings
+                </Link>
               </div>
             </div>
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-3">
+              <span
+                className={`hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${PLAN_BADGE_COLORS[currentPlan] || PLAN_BADGE_COLORS.FREE}`}
+              >
+                {currentPlan === 'FREE'
+                  ? 'Free'
+                  : currentPlan === 'STANDARD'
+                    ? 'Standard'
+                    : 'Premium'}
+              </span>
               <span className="text-sm text-gray-600 dark:text-gray-400 hidden sm:inline">
                 {user.email}
               </span>

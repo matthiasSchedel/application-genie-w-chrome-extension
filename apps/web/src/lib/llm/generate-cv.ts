@@ -2,6 +2,7 @@ import OpenAI from 'openai';
 import {
   tailoredCvOutputSchema,
   type TailoredCvOutput,
+  type RequirementsAndGrounding,
 } from '@application-genie/shared';
 
 const openai = new OpenAI({
@@ -10,6 +11,12 @@ const openai = new OpenAI({
 
 const SYSTEM_PROMPT = `You are an expert CV/resume writer. Your task is to generate a tailored CV based on a reference CV and a job description.
 
+You are also provided with a GROUNDING MAP that maps each job requirement to evidence from the reference CV.
+Use this grounding map to:
+- Prioritize and emphasize experience that matches high-confidence requirements
+- Never fabricate experience — only use what appears in the reference CV
+- For gaps (low confidence), highlight transferable experience instead
+
 RULES:
 - Keep factuality: do NOT invent companies, degrees, or dates.
 - You may rephrase, reorder, and emphasize existing material from the reference CV.
@@ -17,37 +24,76 @@ RULES:
 - Preserve a clean, ATS-friendly structure.
 - Prefer 1 page unless the reference CV is clearly 2+ pages.
 - Return ONLY valid JSON matching the exact schema specified.
+- Do NOT include a matchScore — this is computed separately.
 
 OUTPUT SCHEMA (return ONLY this JSON, no markdown, no extra text):
 {
-  "matchScore": number (0-100),
   "targetRoleTitle": string,
-  "summary": string (2-3 lines),
-  "skills": string[] (curated, max 12),
+  "summary": string (2-3 lines professional summary),
+  "skills": string[] (curated, max 12 — most relevant for this job),
+  "skillCategories": [
+    { "category": string, "skills": string[] }
+  ] (optional — group skills by category if the CV has enough depth),
   "experience": [
     {
       "company": string,
       "title": string,
       "dates": string,
-      "bullets": string[] (3-5 bullets, rewritten for the job)
+      "bullets": string[] (3-5 bullets, rewritten to emphasize job relevance)
     }
   ],
   "projects": [
     { "name": string, "bullets": string[] }
   ],
   "education": [{ "name": string, "details": string }],
-  "notesForUser": string[] (short warnings/choices for the user)
+  "notesForUser": string[] (short warnings/suggestions for the user)
 }`;
 
 /**
- * Generate a tailored CV using OpenAI, validated against our Zod schema.
+ * LLM Call 2: Generate a tailored CV using the grounding map for evidence-based generation.
  */
 export async function generateTailoredCv(
   referenceText: string,
   jobText: string,
   jobUrl?: string,
-  pageTitle?: string
+  pageTitle?: string,
+  grounding?: RequirementsAndGrounding,
+  userContext?: string,
+  candidateKnowledge?: string,
+  guidanceSection?: string
 ): Promise<TailoredCvOutput> {
+  let groundingSection = '';
+  if (grounding) {
+    groundingSection = `\n\nGROUNDING MAP (requirement -> evidence from reference CV):
+---
+${JSON.stringify(grounding, null, 2)}
+---`;
+  }
+
+  let contextSection = '';
+  if (userContext) {
+    contextSection = `\n\nCANDIDATE POSITIONING CONTEXT (use to guide emphasis and framing):
+---
+${userContext}
+---`;
+  }
+
+  let knowledgeSection = '';
+  if (candidateKnowledge) {
+    knowledgeSection = `\n\nCANDIDATE KNOWLEDGE (answers from onboarding — use to understand the candidate better):
+---
+${candidateKnowledge}
+---`;
+  }
+
+  let guidanceSectionStr = '';
+  if (guidanceSection) {
+    guidanceSectionStr = `\n\nJOB-SPECIFIC GUIDANCE (candidate's preferences — apply these to tailor the CV):
+---
+${guidanceSection}
+---`;
+  }
+
   const userPrompt = `REFERENCE CV:
 ---
 ${referenceText}
@@ -56,9 +102,9 @@ ${referenceText}
 JOB POSTING${pageTitle ? ` (${pageTitle})` : ''}${jobUrl ? `\nURL: ${jobUrl}` : ''}:
 ---
 ${jobText}
----
+---${groundingSection}${contextSection}${knowledgeSection}${guidanceSectionStr}
 
-Generate a tailored CV for this job posting based on the reference CV. Return ONLY the JSON object.`;
+Generate a tailored CV for this job posting based on the reference CV. Use the grounding map to anchor your output in real evidence. Return ONLY the JSON object.`;
 
   const response = await openai.chat.completions.create({
     model: 'gpt-4o',
@@ -80,6 +126,12 @@ Generate a tailored CV for this job posting based on the reference CV. Return ON
     parsed = JSON.parse(raw);
   } catch {
     throw new Error('LLM returned invalid JSON');
+  }
+
+  // The LLM no longer provides matchScore — set a placeholder of 0 which will
+  // be overwritten by the deterministic scoring step.
+  if (typeof parsed === 'object' && parsed !== null && !('matchScore' in parsed)) {
+    (parsed as Record<string, unknown>).matchScore = 0;
   }
 
   // Validate against strict schema

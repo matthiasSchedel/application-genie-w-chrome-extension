@@ -14,6 +14,7 @@ export default function RegenerateButton({
   url,
   pageTitle,
   jobText,
+  jobRecordId,
 }: RegenerateButtonProps) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
@@ -36,6 +37,8 @@ export default function RegenerateButton({
           url,
           pageTitle: pageTitle || undefined,
           jobText,
+          jobRecordId,
+          force: true,
         }),
       });
 

@@ -1,13 +1,15 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 
 export default function UploadCvPage() {
   const [file, setFile] = useState<File | null>(null);
   const [status, setStatus] = useState<
-    'idle' | 'uploading' | 'extracting' | 'success' | 'error'
+    'idle' | 'uploading' | 'extracting' | 'generating-questions' | 'success' | 'error'
   >('idle');
   const [message, setMessage] = useState('');
+  const [hasOnboarding, setHasOnboarding] = useState(false);
 
   const handleUpload = async () => {
     if (!file) return;
@@ -31,6 +33,21 @@ export default function UploadCvPage() {
 
       if (!res.ok) {
         throw new Error(data.error || 'Upload failed');
+      }
+
+      setStatus('generating-questions');
+      setMessage('Generating onboarding questions from your CV...');
+
+      // Trigger onboarding question generation
+      try {
+        const onboardingRes = await fetch('/api/onboarding/generate', {
+          method: 'POST',
+        });
+        if (onboardingRes.ok) {
+          setHasOnboarding(true);
+        }
+      } catch {
+        // Non-critical: onboarding generation failed, continue
       }
 
       setStatus('success');
@@ -92,16 +109,16 @@ export default function UploadCvPage() {
         {/* Upload Button */}
         <button
           onClick={handleUpload}
-          disabled={!file || status === 'uploading' || status === 'extracting'}
+          disabled={!file || status === 'uploading' || status === 'extracting' || status === 'generating-questions'}
           className="w-full flex justify-center py-3 px-4 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
         >
-          {status === 'uploading' || status === 'extracting'
+          {status === 'uploading' || status === 'extracting' || status === 'generating-questions'
             ? 'Processing...'
             : 'Upload Reference CV'}
         </button>
 
         {/* Status Messages */}
-        {status === 'extracting' && (
+        {(status === 'extracting' || status === 'generating-questions') && (
           <div className="mt-4 flex items-center gap-2">
             <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-indigo-600" />
             <p className="text-sm text-indigo-600 dark:text-indigo-400">
@@ -111,15 +128,25 @@ export default function UploadCvPage() {
         )}
 
         {status === 'success' && (
-          <div className="mt-4 rounded-md bg-green-50 dark:bg-green-900/20 p-4">
-            <div className="flex items-center gap-2">
-              <span className="text-green-600 dark:text-green-400 text-lg">
-                &#10003;
-              </span>
-              <p className="text-sm text-green-800 dark:text-green-300">
-                {message}
-              </p>
+          <div className="mt-4 space-y-3">
+            <div className="rounded-md bg-green-50 dark:bg-green-900/20 p-4">
+              <div className="flex items-center gap-2">
+                <span className="text-green-600 dark:text-green-400 text-lg">
+                  &#10003;
+                </span>
+                <p className="text-sm text-green-800 dark:text-green-300">
+                  {message}
+                </p>
+              </div>
             </div>
+            {hasOnboarding && (
+              <Link
+                href="/app/onboarding"
+                className="block w-full text-center py-3 px-4 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 transition-colors"
+              >
+                Answer Onboarding Questions
+              </Link>
+            )}
           </div>
         )}
 

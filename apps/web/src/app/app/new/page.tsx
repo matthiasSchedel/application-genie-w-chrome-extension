@@ -2,6 +2,8 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import ContextWarningBanner from '@/app/app/components/context-warning-banner';
+import MicroQuestionsModal from '@/app/app/components/micro-questions-modal';
 
 export default function NewJobPage() {
   const router = useRouter();
@@ -12,6 +14,7 @@ export default function NewJobPage() {
     'idle' | 'generating' | 'success' | 'error'
   >('idle');
   const [error, setError] = useState('');
+  const [questionsOpen, setQuestionsOpen] = useState(false);
 
   const handleGenerate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -53,6 +56,12 @@ export default function NewJobPage() {
 
   return (
     <div className="max-w-2xl mx-auto px-4 py-8">
+      <ContextWarningBanner onOpenQuestions={() => setQuestionsOpen(true)} />
+      <MicroQuestionsModal
+        isOpen={questionsOpen}
+        onClose={() => setQuestionsOpen(false)}
+      />
+
       <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-2">
         Generate Tailored CV
       </h2>

@@ -4,8 +4,12 @@
   "private": true,
   "description": "Job Application Assistant MVP",
   "scripts": {
-    "dev": "turbo run dev",
+    "dev": "turbo run dev --filter=@application-genie/web",
+    "dev:ext": "turbo run dev --filter=@application-genie/extension",
+    "dev:all": "turbo run dev",
     "build": "turbo run build",
+    "build:ext": "turbo run build --filter=@application-genie/extension",
+    "chrome:dev": "./scripts/open-chrome-dev.sh",
     "lint": "turbo run lint",
     "clean": "turbo run clean && rm -rf node_modules",
     "format": "prettier --write \"**/*.{ts,tsx,md,json}\""
